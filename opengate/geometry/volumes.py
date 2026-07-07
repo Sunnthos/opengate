@@ -1340,11 +1340,9 @@ class ImageVolume(VolumeBase, solids.ImageSolid):
         self.voxel_materials = labels
         
     def create_voxel_color_image(self):
-        
-        # Récupérer la couleur du volume [R, G, B, visibilité]
+        # Encode color for every voxel
         color = self.color
- 
-        # Encoder la couleur en une valeur unique pour chaque voxel
+        
         # Format: RGBA en 32-bit (R, G, B, Alpha)
         color_value = (
             int(color[0] * 255) << 24 |  # R
@@ -1353,7 +1351,7 @@ class ImageVolume(VolumeBase, solids.ImageSolid):
             int(color[3] * 255)           # Alpha
         )
  
-        # Créer une image de la même taille que l'image label
+        #Create new image with same size from original image
         color_image = itk.GetImageFromArray(
             np.full(itk.GetArrayFromImage(self.label_image).shape,
                     color_value, dtype=np.uint32)
@@ -1363,30 +1361,25 @@ class ImageVolume(VolumeBase, solids.ImageSolid):
         return color_image
  
     def apply_color_to_voxels(self):
- 
-        #Applique la couleur du ImageVolume à la parametrisation des voxels
-        #en stockant les informations de couleur dans le paramétrage.
- 
+        # Apply the ImageVolume colors to the voxel parameterization
+        # by storing the color information in the parameterization.
         if self.g4_voxel_param is None:
             fatal(f"Voxel parametrization not initialized for {self.name}")
  
-        # Créer l'image de couleurs
+        # Create image of colors
         color_image = self.create_voxel_color_image()
  
-        # Stocker la couleur dans le paramétrage (si la classe C++ le supporte)
-        # Cette approche dépend de l'implémentation de GateImageNestedParameterisation
+        # Store the color in the parameterization
         if hasattr(self.g4_voxel_param, 'SetColorImage'):
             update_image_py_to_cpp(color_image, self.g4_voxel_param.color_image, True)
  
     def apply_color_to_slices(self):
- 
-        #Applique la couleur du ImageVolume aux slices visibles
- 
+        #Apply color to visible slides
         self.g4_vis_attributes_logical_slices = g4.G4VisAttributes()
         self.g4_vis_attributes_logical_slices.SetColor(*self.color)
         self.g4_vis_attributes_logical_slices.SetVisibility(bool(self.color[3]))
  
-        # Appliquer aux volumes logiques
+        # apply to logical volumes
         self.g4_logical_x.SetVisAttributes(self.g4_vis_attributes_logical_slices)
         self.g4_logical_y.SetVisAttributes(self.g4_vis_attributes_logical_slices)
         self.g4_logical_z.SetVisAttributes(self.g4_vis_attributes_logical_slices)
