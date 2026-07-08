@@ -1279,6 +1279,11 @@ class VisualisationEngine(EngineBase):
         if self.simulation.visu_type in ("vrml", "vrml_file_only"):
             self.initialize_visualisation_vrml()
 
+        #modif GT
+        # vrml_mhd
+        if self.simulation.visu_type in ("vrml_mhd", "vrml_mhd_file_only","vrml_mhd_pyside6", "vrml_mhd_file_only_pyside6"):
+            self.initialize_visualisation_vrml_mhd()
+
         # G4 stuff
         self.g4_vis_executive = g4.G4VisExecutive("all")
         self.g4_vis_executive.Initialize()
@@ -1298,6 +1303,27 @@ class VisualisationEngine(EngineBase):
         else:
             self.current_visu_filename = f"gate_visu_{os.getpid()}.wrl"
             os.environ["G4VRMLFILE_FILE_NAME"] = self.current_visu_filename
+
+    #modif GT
+    def initialize_visualisation_vrml_mhd(self):
+        #Apply color alpha = 0 to every imagevolume
+        volume_paths = []
+        for volume in self.simulation.volume_manager.volumes.values():
+            if volume.type_name == "ImageVolume":
+                volume.user_info.color= [0, 0, 0, 0]
+                volume_paths.append(volume.image)
+        
+        self.simulation.visu_type = "vrml"
+        if self.simulation.visu_filename is not None:
+            os.environ["G4VRMLFILE_FILE_NAME"] = self.simulation.visu_filename
+        else:
+            self.current_visu_filename = f"gate_visu_{os.getpid()}.wrl"
+            os.environ["G4VRMLFILE_FILE_NAME"] = self.current_visu_filename
+
+        #variable environement for mhd visualisation
+        os.environ["VISU_MHD"] = "1"
+        os.environ["VISU_MHD_PATHS"] = ":".join(volume_paths)
+
 
     def start_visualisation(self):
         if not self.simulation.visu:
@@ -1979,8 +2005,39 @@ def start_vrml_visu(filename):
             "pip install pyvista"
         )
         return
-    pl = pyvista.Plotter()
-    pl.import_vrml(filename)
-    pl.set_background("black")
-    pl.add_axes(line_width=5, color="white")
-    pl.show()
+    
+    #test if mhd visualisation is requested
+    if os.environ.get("VISU_MHD") == "1":
+        start_vrml_visu_with_mhd(filename)
+    else:
+        pl = pyvista.Plotter()
+        pl.import_vrml(filename)
+        pl.set_background("black")
+        pl.add_axes(line_width=5, color="white")
+        pl.show()
+
+
+#modif GT
+def start_vrml_visu_with_mhd(plotter):
+    try:
+        import pyside6
+    except Exception as exception:
+        warning(exception)
+        warning(
+            "The module pyside6 is maybe not installed or is not working to be able to start advanced visualization of vrml files. Try:\n"
+            "pip install pyside6\n\n"
+            "Start default visualization instead of advanced visualization"
+        )
+
+    #recuperation des path dans la variable d'environement 
+    volume_paths = os.environ.get("VISU_MHD_PATHS", "").split(":")
+
+    #test if the paths exist
+    if len(volume_paths) == 0:
+        warning("No volume paths found in VISU_MHD_PATHS")
+        return
+
+    #parcourir les paths et les afficher
+    for volume_path in volume_paths:
+        print("Volume path: ", volume_path)
+        
