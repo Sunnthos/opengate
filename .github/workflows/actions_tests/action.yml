@@ -47,7 +47,7 @@ runs:
           fi
           pip install SimpleITK
           pip install "gaga_phsp>=0.7.6"
-          pip install pytomography
+          pip install pytomography hist
           pip install dist/opengate_core-*-${PYTHONFOLDER}-${OSNAME}*_${PLATFORM}64.whl
           pip install dist/opengate-*.whl
           export GIT_SSL_NO_VERIFY=1
@@ -65,9 +65,9 @@ runs:
           sha=${{ github.sha }}
           sha=$sha$OSNAME$PYTHONFOLDER
           if [ "${{ github.event_name }}" = "schedule" ]; then
-              OutputTest=$(opengate_tests -n 1)
+              OutputTest=$(opengate_tests)
           else
-              OutputTest=$(opengate_tests -n 1 -r -s $sha)
+              OutputTest=$(opengate_tests -r -s $sha)
           fi
           echo "$OutputTest"
           ls $dashboard_path/../output_dashboard/

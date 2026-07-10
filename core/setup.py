@@ -82,6 +82,7 @@ class CMakeBuild(build_ext):
         # cfg = "Debug" if self.debug else 'Release'
         cfg = "Release"
         build_args = ["--config", cfg]
+        env = os.environ.copy()
 
         # Pile all .so in one place and use $ORIGIN as RPATH
         cmake_args += ["-DCMAKE_BUILD_WITH_INSTALL_RPATH=TRUE"]
@@ -94,16 +95,19 @@ class CMakeBuild(build_ext):
             cmake_args += [
                 "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_{}={}".format(cfg.upper(), extdir)
             ]
-            # cmake_args += ['-G "CodeBlocks - NMake Makefiles"']
-            if sys.maxsize > 2**32:
+            cmake_generator = env.get("CMAKE_GENERATOR", "")
+            # Multi-config Visual Studio generators need an explicit platform and
+            # use MSBuild-style parallelism. Single-config generators such as
+            # Ninja should not receive Visual Studio-specific flags.
+            if sys.maxsize > 2**32 and "Visual Studio" in cmake_generator:
                 cmake_args += ["-A", "x64"]
-            build_args += ["--", "/m"]
+                build_args += ["--", "/m"]
+            else:
+                build_args += ["--parallel", "4"]
         else:
             cmake_args += ['-DCMAKE_CXX_FLAGS="-Wno-pedantic"']
             cmake_args += ["-DCMAKE_BUILD_TYPE=" + cfg]
             build_args += ["--", "-j4"]
-
-        env = os.environ.copy()
 
         env["CXXFLAGS"] = '{} -DVERSION_INFO=\\"{}\\"'.format(
             env.get("CXXFLAGS", ""), self.distribution.get_version()
@@ -185,10 +189,9 @@ setuptools.setup(
     zip_safe=False,
     python_requires=">=3.9",
     include_package_data=True,
-    classifiers=(
+    classifiers=[
         "Programming Language :: Python :: 3",
-        "License :: OSI Approved :: Apache Software License",
         "Operating System :: OS Independent",
-    ),
-    install_requires=["wget", "colored>1.5", "requests"],
+    ],
+    install_requires=["colored>1.5", "requests"],
 )

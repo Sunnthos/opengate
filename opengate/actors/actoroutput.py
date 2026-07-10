@@ -1,19 +1,21 @@
 import copy
 import inspect
-from box import Box
-from typing import Optional
 import sys
+from typing import Optional
 
 import opengate_core as g4
+from box import Box
+
 from ..base import GateObject, process_cls
-from ..utility import insert_suffix_before_extension, ensure_filename_is_str
-from ..exception import warning, fatal, GateImplementationError
+from ..exception import GateImplementationError, fatal, warning
+from ..image import create_3d_image_of_histogram
+from ..utility import ensure_filename_is_str, insert_suffix_before_extension
 from .dataitems import (
-    SingleItkImage,
-    SingleMeanItkImage,
-    SingleItkImageWithVariance,
     QuotientItkImage,
     QuotientMeanItkImage,
+    SingleItkImage,
+    SingleItkImageWithVariance,
+    SingleMeanItkImage,
     merge_data,
 )
 
@@ -133,7 +135,7 @@ class BaseUserInterfaceToActorOutput:
         e.g. which=2 for run index 2 (run indices start at 0).
         """
         kwargs.update(self._kwargs_for_interface_calls)
-        return self._user_output.get_data(**kwargs)
+        return self._user_output.get_data(which=which, **kwargs)
 
     @property
     def write_to_disk(self):
@@ -845,8 +847,22 @@ class ActorOutputImage(ActorOutputUsingDataItemContainer):
         )
 
 
+class ActorOutputImageOfHistogram(ActorOutputImage):
+    def create_image_of_histograms(
+        self, run_index, size, spacing, bins, origin=None, **kwargs
+    ):
+        if run_index not in self.data_per_run:
+            self.data_per_run[run_index] = self.data_container_class(belongs_to=self)
+        img = create_3d_image_of_histogram(size, spacing, bins, origin, **kwargs)
+        self.data_per_run[run_index].set_data(img)
+
+
 # concrete classes usable in Actors:
 class ActorOutputSingleImage(ActorOutputImage):
+    data_container_class = SingleItkImage
+
+
+class ActorOutputSingleImageOfHistogram(ActorOutputImageOfHistogram):
     data_container_class = SingleItkImage
 
 
@@ -959,7 +975,9 @@ class ActorOutputRoot(ActorOutputBase):
 process_cls(ActorOutputBase)
 process_cls(ActorOutputUsingDataItemContainer)
 process_cls(ActorOutputImage)
+process_cls(ActorOutputImageOfHistogram)
 process_cls(ActorOutputSingleImage)
+process_cls(ActorOutputSingleImageOfHistogram)
 process_cls(ActorOutputSingleMeanImage)
 process_cls(ActorOutputSingleImageWithVariance)
 process_cls(ActorOutputQuotientImage)
